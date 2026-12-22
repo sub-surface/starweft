@@ -1,124 +1,208 @@
-/* STARWEFT util.js — seeded RNG, names, math, formatting. DOM-free. */
-var SW = globalThis.SW = globalThis.SW || {};
+/* STARWEFT util.js - seeded randomness, math, formatting, graph search. DOM-free. */
+// @ts-check
 
-SW.util = (function () {
-  const U = {};
+const U = (() => {
+  // ---- randomness: mulberry32 over any object with an `rng` field ----
+  // The run's State is one such object, so every roll serializes with the save.
 
-  // ---- Seeded RNG (mulberry32) operating on state.rngState so it serializes ----
-  U.seedFrom = function (str) {
-    let h = 1779033703 ^ String(str).length;
-    for (let i = 0; i < String(str).length; i++) {
-      h = Math.imul(h ^ String(str).charCodeAt(i), 3432918353);
+  /** @param {string} str @returns {number} */
+  function hash(str) {
+    let h = 1779033703 ^ str.length;
+    for (let i = 0; i < str.length; i++) {
+      h = Math.imul(h ^ str.charCodeAt(i), 3432918353);
       h = (h << 13) | (h >>> 19);
     }
-    return h >>> 0;
-  };
-  U.rnd = function (st) { // float [0,1)
-    st.rngState = (st.rngState + 0x6D2B79F5) >>> 0;
-    let t = st.rngState;
+    h = Math.imul(h ^ (h >>> 16), 2246822507);
+    h = Math.imul(h ^ (h >>> 13), 3266489909);
+    return (h ^ (h >>> 16)) >>> 0;
+  }
+  /** An independent stream, so adding a roll in one system cannot shift another.
+   *  @param {number|string} seed @returns {Rng} */
+  function stream(seed) {
+    return { rng: typeof seed === 'string' ? hash(seed) : seed >>> 0 };
+  }
+  /** @param {Rng} r @returns {number} float in [0, 1) */
+  function rnd(r) {
+    r.rng = (r.rng + 0x6d2b79f5) >>> 0;
+    let t = r.rng;
     t = Math.imul(t ^ (t >>> 15), t | 1);
     t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
     return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
-  };
-  U.ri = function (st, a, b) { return a + Math.floor(U.rnd(st) * (b - a + 1)); }; // int [a,b]
-  U.rf = function (st, a, b) { return a + U.rnd(st) * (b - a); };
-  U.chance = function (st, p) { return U.rnd(st) < p; };
-  U.pick = function (st, arr) { return arr[Math.floor(U.rnd(st) * arr.length)]; };
-  U.shuffle = function (st, arr) {
+  }
+  /** @param {Rng} r @param {number} a @param {number} b @returns {number} integer in [a, b] */
+  function int(r, a, b) {
+    return a + Math.floor(rnd(r) * (b - a + 1));
+  }
+  /** @param {Rng} r @param {number} a @param {number} b @returns {number} */
+  function range(r, a, b) {
+    return a + rnd(r) * (b - a);
+  }
+  /** @param {Rng} r @param {number} p @returns {boolean} */
+  function chance(r, p) {
+    return rnd(r) < p;
+  }
+  /** @template T @param {Rng} r @param {readonly T[]} arr @returns {T} */
+  function pick(r, arr) {
+    return arr[Math.floor(rnd(r) * arr.length)];
+  }
+  /** @template T @param {Rng} r @param {readonly T[]} arr @param {(t: T) => number} weight @returns {T | null} */
+  function weighted(r, arr, weight) {
+    let total = 0;
+    for (const it of arr) total += Math.max(0, weight(it));
+    if (total <= 0) return null;
+    let roll = rnd(r) * total;
+    for (const it of arr) {
+      roll -= Math.max(0, weight(it));
+      if (roll < 0) return it;
+    }
+    return arr[arr.length - 1];
+  }
+  /** @template T @param {Rng} r @param {readonly T[]} arr @returns {T[]} */
+  function shuffle(r, arr) {
     const a = arr.slice();
     for (let i = a.length - 1; i > 0; i--) {
-      const j = Math.floor(U.rnd(st) * (i + 1));
-      const t = a[i]; a[i] = a[j]; a[j] = t;
+      const j = Math.floor(rnd(r) * (i + 1));
+      const t = a[i];
+      a[i] = a[j];
+      a[j] = t;
     }
     return a;
-  };
-  U.weightedPick = function (st, items, weightFn) {
-    let total = 0;
-    for (const it of items) total += weightFn(it);
-    if (total <= 0) return null;
-    let r = U.rnd(st) * total;
-    for (const it of items) { r -= weightFn(it); if (r <= 0) return it; }
-    return items[items.length - 1];
-  };
+  }
 
-  // ---- Math ----
-  U.clamp = function (v, lo, hi) { return v < lo ? lo : (v > hi ? hi : v); };
-  U.lerp = function (a, b, t) { return a + (b - a) * t; };
-  U.dist = function (a, b) { // 3D-aware (z optional)
-    const dx = a.x - b.x, dy = a.y - b.y, dz = (a.z || 0) - (b.z || 0);
-    return Math.sqrt(dx * dx + dy * dy + dz * dz);
-  };
-  U.num = function (v, fallback) { return (typeof v === 'number' && isFinite(v)) ? v : (fallback || 0); };
+  // ---- math ----
+  /** @param {number} v @param {number} lo @param {number} hi @returns {number} */
+  function clamp(v, lo, hi) {
+    return v < lo ? lo : v > hi ? hi : v;
+  }
+  /** @param {number} a @param {number} b @param {number} t @returns {number} */
+  function lerp(a, b, t) {
+    return a + (b - a) * t;
+  }
+  /** @param {{x: number, y: number}} a @param {{x: number, y: number}} b @returns {number} */
+  function dist(a, b) {
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  }
 
-  // Equatorial (RA hours, Dec deg, dist ly) -> galactic cartesian ly.
-  // +x toward galactic center, +y along rotation, +z galactic north. J2000 matrix.
-  U.eqToGal = function (raH, decD, dist) {
-    const ra = raH * Math.PI / 12, dec = decD * Math.PI / 180;
-    const vx = Math.cos(dec) * Math.cos(ra), vy = Math.cos(dec) * Math.sin(ra), vz = Math.sin(dec);
-    return {
-      x: dist * (-0.0548755604 * vx - 0.8734370902 * vy - 0.4838350155 * vz),
-      y: dist * (0.4941094279 * vx - 0.4448296300 * vy + 0.7469822445 * vz),
-      z: dist * (-0.8676661490 * vx - 0.1980763734 * vy + 0.4559837762 * vz),
-    };
-  };
+  // ---- text ----
+  /** @param {number} n @returns {string} */
+  function fmt(n) {
+    n = Math.round(n);
+    const s = n < 0 ? '-' : '';
+    n = Math.abs(n);
+    if (n >= 1e6) return s + (n / 1e6).toFixed(2) + 'M';
+    if (n >= 1e5) return s + (n / 1e3).toFixed(0) + 'k';
+    if (n >= 1e4) return s + (n / 1e3).toFixed(1) + 'k';
+    return s + (n >= 1000 ? Math.floor(n / 1000) + ',' + String(n % 1000).padStart(3, '0') : String(n));
+  }
+  /** @param {number} n @returns {string} */
+  function pct(n) {
+    return (n > 0 ? '+' : '') + Math.round(n * 100) + '%';
+  }
+  /** Replace {KEY} tokens. Unknown tokens vanish rather than leak braces.
+   *  @param {string} text @param {Record<string, string | undefined>} vars @returns {string} */
+  function fill(text, vars) {
+    return text.replace(/\{([A-Z]+)\}/g, (_, k) => vars[k] ?? '');
+  }
+  /** @param {number} n @param {string} one @param {string} [many] @returns {string} */
+  function plural(n, one, many) {
+    return n + ' ' + (n === 1 ? one : many || one + 's');
+  }
 
-  // ---- Formatting ----
-  U.fmt = function (n) { // credits / big numbers
-    n = Math.round(U.num(n));
-    const neg = n < 0 ? '-' : ''; n = Math.abs(n);
-    if (n >= 1e9) return neg + (n / 1e9).toFixed(2) + 'B';
-    if (n >= 1e6) return neg + (n / 1e6).toFixed(2) + 'M';
-    if (n >= 1e4) return neg + (n / 1e3).toFixed(1) + 'k';
-    return neg + String(n);
-  };
-  U.fmt1 = function (n) { n = U.num(n); return (Math.round(n * 10) / 10).toString(); };
-  U.cap = function (s) { return s.charAt(0).toUpperCase() + s.slice(1); };
-
-  // ---- Procedural names ----
-  const SYS_A = ['Ka', 'Ve', 'Tau', 'Or', 'Ze', 'Mi', 'Al', 'Sa', 'Ny', 'Cor', 'Hal', 'Ery', 'Lu', 'Pra', 'Tho', 'Vel', 'Qua', 'Ish', 'Bel', 'Dra', 'Fen', 'Gly', 'Hex', 'Ila', 'Jun', 'Kel', 'Lyr', 'Mar', 'Nov', 'Oph', 'Per', 'Rho', 'Sol', 'Ter', 'Umb', 'Wis', 'Xan', 'Yse', 'Zou', 'Ash'];
-  const SYS_B = ['ra', 'lin', 'dos', 'me', 'tha', 'ven', 'ki', 'ros', 'na', 'bel', 'dur', 'phi', 'gan', 'het', 'ille', 'mon', 'nex', 'ola', 'pis', 'qar', 'rin', 'sho', 'tis', 'une', 'vox', 'wen', 'xis', 'yll', 'zar', 'eth'];
-  const SYS_C = ['', '', '', ' Prime', ' Reach', ' Drift', ' Verge', ' Anchorage', ' Halo', ' Spur', ' Deep', ' Cradle', ' Gate', ' Shoal'];
-  U.sysName = function (st, taken) {
-    for (let tries = 0; tries < 50; tries++) {
-      const n = U.pick(st, SYS_A) + U.pick(st, SYS_B) + (U.chance(st, 0.3) ? U.pick(st, SYS_C) : '');
-      if (!taken || !taken.has(n)) { if (taken) taken.add(n); return n; }
-    }
-    return 'System-' + U.ri(st, 100, 999);
-  };
-
-  const SHIP_NAMES = ['Stitch', 'Bobbin', 'Shuttle', 'Spindle', 'Thimble', 'Skein', 'Warp', 'Weft', 'Loom', 'Needle', 'Twine', 'Braid', 'Knot', 'Filament', 'Strand', 'Lace', 'Hem', 'Selvedge', 'Gossamer', 'Tassel', 'Plait', 'Cord', 'Fiber', 'Mote', 'Glimmer', 'Ember', 'Wisp', 'Dart', 'Swift', 'Petrel', 'Tern', 'Wren', 'Finch', 'Starling', 'Kite', 'Comet', 'Pebble', 'Acorn', 'Tucker', 'Parcel', 'Bundle', 'Satchel', 'Caddy', 'Crate', 'Briefcase', 'Lantern', 'Beacon', 'Pilgrim', 'Errand', 'Ferry'];
-  U.shipName = function (st, idx) {
-    const base = SHIP_NAMES[idx % SHIP_NAMES.length];
-    const gen = Math.floor(idx / SHIP_NAMES.length);
-    return gen > 0 ? base + ' ' + (gen + 1) : base;
-  };
-
-  // ---- Graph helpers ----
-  // BFS shortest path over system links. passable(sys) filters nodes (dest/src always allowed).
-  U.findPath = function (systems, fromId, toId, passable) {
-    if (fromId === toId) return [fromId];
-    const prev = {}; prev[fromId] = fromId;
-    const q = [fromId];
-    while (q.length) {
-      const cur = q.shift();
-      const sys = systems[cur];
-      for (const nb of sys.links) {
-        if (prev[nb] !== undefined) continue;
-        if (nb !== toId && passable && !passable(systems[nb])) continue;
-        prev[nb] = cur;
-        if (nb === toId) {
-          const path = [toId];
-          let p = toId;
-          while (p !== fromId) { p = prev[p]; path.push(p); }
-          return path.reverse();
+  // ---- lanes ----
+  /** Dijkstra over the lane graph. Cost is distance, so paths are the ones a
+   *  navigator would draw. Returns system ids including both ends.
+   *  @param {readonly Sys[]} systems @param {number} from @param {number} to
+   *  @param {((s: Sys) => boolean) | null} [open] intermediate systems allowed
+   *  @returns {number[] | null} */
+  function route(systems, from, to, open) {
+    if (from === to) return [from];
+    const n = systems.length;
+    const cost = new Float64Array(n).fill(Infinity),
+      prev = new Int32Array(n).fill(-1);
+    /** @type {number[]} binary heap of system ids keyed by cost */
+    const heap = [from];
+    cost[from] = 0;
+    const done = new Uint8Array(n);
+    while (heap.length) {
+      const cur = heap[0],
+        last = /** @type {number} */ (heap.pop());
+      if (heap.length) {
+        // sift down
+        let i = 0;
+        for (;;) {
+          let c = 2 * i + 1;
+          if (c >= heap.length) break;
+          if (c + 1 < heap.length && cost[heap[c + 1]] < cost[heap[c]]) c++;
+          if (cost[heap[c]] >= cost[last]) break;
+          heap[i] = heap[c];
+          i = c;
         }
-        q.push(nb);
+        heap[i] = last;
+      }
+      if (done[cur]) continue;
+      done[cur] = 1;
+      if (cur === to) break;
+      const s = systems[cur];
+      for (const nb of s.links) {
+        if (done[nb]) continue;
+        if (nb !== to && open && !open(systems[nb])) continue;
+        const c = cost[cur] + dist(s, systems[nb]);
+        if (c < cost[nb]) {
+          cost[nb] = c;
+          prev[nb] = cur;
+          let i = heap.push(nb) - 1; // sift up
+          while (i > 0) {
+            const p = (i - 1) >> 1;
+            if (cost[heap[p]] <= c) break;
+            heap[i] = heap[p];
+            i = p;
+          }
+          heap[i] = nb;
+        }
       }
     }
-    return null;
+    if (prev[to] < 0) return null;
+    const path = [to];
+    for (let p = to; p !== from;) {
+      p = prev[p];
+      path.push(p);
+    }
+    return path.reverse();
+  }
+  /** Lane hops from one or more sources to everywhere.
+   *  @param {readonly Sys[]} systems @param {readonly number[]} sources @param {(y: Sys) => boolean} [open] which systems may be passed through @returns {Int32Array} -1 if unreachable */
+  function hops(systems, sources, open) {
+    const d = new Int32Array(systems.length).fill(-1);
+    const q = sources.slice();
+    for (const s of q) d[s] = 0;
+    for (let i = 0; i < q.length; i++) {
+      for (const nb of systems[q[i]].links)
+        if (d[nb] < 0 && (!open || open(systems[nb]))) {
+          d[nb] = d[q[i]] + 1;
+          q.push(nb);
+        }
+    }
+    return d;
+  }
+
+  return {
+    hash,
+    stream,
+    rnd,
+    int,
+    range,
+    chance,
+    pick,
+    weighted,
+    shuffle,
+    clamp,
+    lerp,
+    dist,
+    fmt,
+    pct,
+    fill,
+    plural,
+    route,
+    hops,
   };
-
-  U.id = (function () { let n = 0; return function (prefix) { return prefix + (++n); }; })();
-
-  return U;
 })();

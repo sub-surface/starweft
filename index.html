@@ -1,141 +1,53 @@
 <!DOCTYPE html>
-<html lang="en" data-ui-scale="100">
+<html lang="en">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
-<meta name="theme-color" content="#000000">
-<meta name="color-scheme" content="dark">
-<meta name="mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>✦ STARWEFT</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#05060a">
+<meta name="description" content="STARWEFT: trade, chart and defend a living procedural galaxy, one thread at a time. Runs in the browser, no install.">
+<title>STARWEFT</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%2305060a'/%3E%3Cpath d='M6 22C12 8 20 24 26 10' fill='none' stroke='%23e8b04a' stroke-width='2.4' stroke-linecap='round'/%3E%3Ccircle cx='6' cy='22' r='3' fill='%236fd3e0'/%3E%3Ccircle cx='26' cy='10' r='3' fill='%23e9e2d0'/%3E%3C/svg%3E">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-
-<div id="strip">
-  <div class="srow" id="stripMain">
-    <button id="btnMenu" title="Menu" aria-label="Menu">☰</button>
-    <div class="logo"><i>✦</i> STARWEFT</div>
-    <div class="stat" data-info="ui:weave" id="stWeaveWrap">◈ <span id="stWeave">0</span></div>
-    <div class="stat" data-info="ui:credits">¤ <span id="stCredits">0</span></div>
-    <div class="stat" data-info="ui:research">◇ <span id="stResearch">0</span></div>
-    <div class="stat" data-info="ui:fleet">▲ <span id="stFleet">0</span></div>
-    <div class="stat" data-info="ui:infamy" id="stInfamyWrap" style="display:none">† <span id="stInfamy">0</span></div>
-    <div class="stat">⧗ <span id="stTick">0</span></div>
-    <div id="alerts"></div>
-    <div class="spacer"></div>
-    <div id="searchWrap">
-      <input id="searchBox" placeholder="search systems…" autocomplete="off">
-      <div id="searchResults" class="hidden"></div>
-    </div>
-    <div id="speedCtrls">
-      <button id="spdPause" title="Pause (Space)" aria-label="Pause" aria-pressed="false">⏸</button>
-      <button id="spd1" title="Normal (1)" aria-label="Normal speed">▶</button>
-      <button id="spd3" title="Fast (2)" aria-label="Fast speed">▶▶</button>
-      <button id="spd10" title="Very fast (3)" aria-label="Very fast speed">▶▶▶</button>
-    </div>
-    <button id="btnMore" title="More — development, market, codex, sound" aria-label="More controls" aria-expanded="false" data-info="ui:more">⋯</button>
-  </div>
-  <div class="srow" id="stripSub">
-    <div id="objective" role="status" aria-live="polite"><b>◈</b> <span>…</span></div>
-    <div id="ticker" role="status" aria-live="polite"></div>
-  </div>
-  <div class="srow hidden" id="stripMore">
-    <button id="btnTech" title="Development — research tree, aptitudes and milestones in one place" data-info="ui:research">DEVELOPMENT</button>
-    <button id="btnExchange" title="Exchange Terminal (requires research)" disabled>THE MARKET</button>
-    <button id="btnCodex" title="Codex — ships, cast, chronicle">CODEX</button>
-    <button id="btnMute" title="Sound effects" aria-label="Sound effects" aria-pressed="false">♪</button>
-    <button id="btnMusic" title="Ambient music" aria-label="Ambient music" aria-pressed="false">∿</button>
-  </div>
+<canvas id="map" tabindex="0" aria-label="Star map. Arrow keys pan, plus and minus zoom, Enter opens what is selected."></canvas>
+<div id="hud" hidden>
+  <header id="top"></header>
+  <aside id="fleet" aria-label="Fleet and goals"></aside>
+  <aside id="inspect" aria-label="Details"></aside>
+  <nav id="dock" aria-label="Main"></nav>
+  <div id="ticker" aria-live="off"></div>
 </div>
-
-<div id="main">
-  <canvas id="map" role="img" aria-label="Interactive galaxy map. Use Search, the Journal, or the signal list for text navigation."></canvas>
-  <div id="mapA11y" class="srOnly" aria-live="polite"></div>
-  <button id="btnBackGalaxy" class="hidden">← THE BUBBLE</button>
-  <div id="sysPanel" class="panel hidden"></div>
-  <div id="ring" class="hidden"></div>
-  <div id="boardFlyout" class="panel hidden"></div>
-  <div id="dock" class="panel">
-    <div id="dockTabs">
-      <button data-tab="fleet" class="active">Fleet</button>
-      <button data-tab="routes">Routes</button>
-      <button data-tab="ops">Ops</button>
-      <button data-tab="pledges">Pledges</button>
-      <button data-tab="you">You</button>
-      <button data-tab="log">Journal</button>
-      <button id="btnPinDock" data-act="pinDock" title="Pin the dock open" data-info="ui:pin" aria-pressed="false">▢</button>
-    </div>
-    <div id="dockBody"></div>
-  </div>
-  <div id="commandBar" class="panel hidden"></div>
-  <div id="infobox" class="panel"></div>
-  <div id="mapHint" class="hidden"></div>
-  <div id="exchange" class="hidden"></div>
-  <div id="techOverlay" class="hidden"></div>
-</div>
-
-<div id="toasts" role="status" aria-live="polite" aria-atomic="false"></div>
-<div id="audioCaption" class="audioCaption hidden" role="status" aria-live="polite"></div>
-
-<div id="modalShade" class="hidden" aria-hidden="true">
-  <div id="eventModal" class="modal hidden" role="dialog" aria-modal="true" tabindex="-1"></div>
-  <div id="gameoverModal" class="modal hidden" role="dialog" aria-modal="true" tabindex="-1"></div>
-  <div id="titleModal" class="modal hidden" role="dialog" aria-modal="true" tabindex="-1"></div>
-  <div id="helpModal" class="modal hidden" role="dialog" aria-modal="true" tabindex="-1"></div>
-  <div id="menuModal" class="modal hidden" role="dialog" aria-modal="true" tabindex="-1"></div>
-  <div id="settingsModal" class="modal hidden" role="dialog" aria-modal="true" tabindex="-1"></div>
-  <div id="importModal" class="modal hidden" role="dialog" aria-modal="true" tabindex="-1"></div>
-  <div id="confirmModal" class="modal hidden" role="dialog" aria-modal="true" tabindex="-1"></div>
-  <div id="cheatModal" class="modal hidden" role="dialog" aria-modal="true" tabindex="-1"></div>
-  <div id="codexModal" class="modal wide hidden" role="dialog" aria-modal="true" tabindex="-1"></div>
-  <div id="combatSim" class="modal hidden" role="dialog" aria-modal="true" tabindex="-1"></div>
-</div>
-
+<div id="tip" role="tooltip" hidden></div>
+<section id="sheet" role="dialog" aria-modal="true" hidden></section>
+<section id="scene" role="dialog" aria-modal="true" hidden></section>
+<div id="toasts" role="status" aria-live="polite"></div>
+<div id="caption" aria-hidden="true" hidden></div>
+<input id="file" type="file" accept=".json,application/json" hidden>
+<noscript>STARWEFT needs JavaScript. It does not need anything else.</noscript>
 <script src="js/util.js"></script>
 <script src="js/data.js"></script>
-<script src="js/perks.js"></script>
-<script src="js/starcat.js"></script>
-<script src="js/lore.js"></script>
-<script src="js/events_data.js"></script>
-<script src="js/planets.js"></script>
-<script src="js/sites.js"></script>
-<script src="js/galaxy.js"></script>
-<script src="js/economy.js"></script>
-<script src="js/ships.js"></script>
-<script src="js/combat.js"></script>
-<script src="js/rivals.js"></script>
-<script src="js/scourge.js"></script>
-<script src="js/tech.js"></script>
+<script src="js/atlas.js"></script>
+<script src="js/stories.js"></script>
+<script src="js/gen.js"></script>
+<script src="js/news.js"></script>
+<script src="js/paths.js"></script>
+<script src="js/eco.js"></script>
+<script src="js/fleet.js"></script>
+<script src="js/npc.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/jobs.js"></script>
+<script src="js/world.js"></script>
+<script src="js/fray.js"></script>
 <script src="js/story.js"></script>
-<script src="js/worldevents.js"></script>
-<script src="js/tutorial.js"></script>
-<script src="js/quests.js"></script>
-<script src="js/civics.js"></script>
-<script src="js/campaign.js"></script>
-<script src="js/objectives.js"></script>
-<script src="js/charters.js"></script>
-<script src="js/aperture.js"></script>
-<script src="js/founders.js"></script>
-<script src="js/pledges.js"></script>
-<script src="js/acts.js"></script>
-<script src="js/signals.js"></script>
 <script src="js/game.js"></script>
-<script src="js/audio.js"></script>
-<script src="js/portraits.js"></script>
-<script src="js/codex.js"></script>
-<script src="js/render.js"></script>
-<script src="js/market_analytics.js"></script>
-<script src="js/ui_market.js"></script>
-<script src="js/ui_ship.js"></script>
-<script src="js/ui_system.js"></script>
-<script src="js/ui_routes.js"></script>
-<script src="js/ui_pledge.js"></script>
-<script src="js/ui_tech.js"></script>
-<script src="js/ui_modals.js"></script>
-<script src="js/ui.js"></script>
-<script src="js/boot.js"></script>
+<script src="js/store.js"></script>
+<script src="js/sound.js"></script>
+<script src="js/art.js"></script>
+<script src="js/chart.js"></script>
+<script src="js/dom.js"></script>
+<script src="js/panels.js"></script>
+<script src="js/scenes.js"></script>
 <script src="js/main.js"></script>
 </body>
 </html>

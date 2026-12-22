@@ -2,66 +2,61 @@
 
 *The worlds drifted apart. You are the thread.*
 
-[Play the current build in your browser](https://star.subsurfaces.net)
+[Play in your browser](https://star.subsurfaces.net)
 
-STARWEFT is a zero-dependency space-logistics roguelike about reconnecting a fractured
-galaxy. You move scarce cargo, build routes and infrastructure, respond to a
-spreading threat, and watch isolated systems become a living network. It runs as
-plain HTML, CSS, and JavaScript with no install, account, package manager, or build
-step.
+The lanes between the stars came apart four centuries ago. People are still at both
+ends. You have one small ship, an unfinished delivery round, and a galaxy that is
+different every time.
 
-The repository is undergoing a ground-up overhaul into a more focused logistics
-roguelike. The current front door has a fast archetype-and-pressure launch and a
-strongly guided canonical Act 0. The target has 65-80 minute Threads that escalate from System to Bubble
-to Galaxy, and several mortal protagonists whose consequences accumulate toward an
-intergalactic campaign finale. The complete contract and live progress checklist
-are in [SPEC.md](SPEC.md); features described there should not be assumed shipped
-unless their requirement is checked with evidence.
+There are three ways to play, and you can lean on any of them:
 
-## Current playable foundation
+- **Trade.** Buy where the shelf is full and sell where it is bare. Keep contracts.
+  Set loops that fly themselves, and pay for buildings that stay.
+- **Explore.** Fly past the edge of the chart, survey worlds, land where there is
+  something to find, and sell what you learned.
+- **Combat.** Every foe shows what it will do next. Answer it. Clear the lanes.
 
-The existing browser build already supports a broad simulation foundation:
+Something called the Fray spreads along the same lanes, and each way of playing can
+push it back. A campaign has a tutorial, four acts and three endings. There is also
+free play in a galaxy you set up yourself, and a daily galaxy that is the same for
+everyone.
 
-- scarcity-priced trade and physical ship movement;
-- repeatable routes, directives, projects, and automation;
-- system bodies, sites, construction, technologies, factions, and rivals;
-- Pledges, a canonical Act 0/Act shell, opening Charters, deterministic combat, and the Fray foundation;
-- seeded generation, JSON saves, an action boundary, and headless simulation tests;
-- a map-first canvas interface with contextual commands and detail drawers.
+## Play
 
-The overhaul is deliberately willing to reorganize or retire these systems where
-they preserve a sandbox option wall instead of the intended roguelike run.
+Open the link above, or clone this repository and open `index.html`. There is
+nothing to install and no account. The run saves itself in your browser, and the menu
+can save a copy to a file.
 
-## Play locally
+| Control | What it does |
+|---|---|
+| Click, double-click | look at something, open it |
+| Right-click | send the chosen ship there |
+| Wheel, drag | zoom from galaxy to world, move the map |
+| `Space` | pause or play |
+| `1` `2` `3` | speed |
+| `Enter`, `Esc` | main button, step back |
+| Arrows, `+` `-` | move and zoom the map |
+| `M` `J` `K` `C` | map, contracts, Astrolabe, Codex |
+| `N`, `F` | next idle ship, find the chosen ship |
+| `/`, `L` | find a place, map layers |
+| `H`, `P` | honk, pet the creature |
 
-Clone the repository and open `index.html` directly. The game supports `file://`;
-no local server or build is required.
+On a touch screen, tap, drag and pinch.
 
-In the current build, choose **Begin New Weave**, pick one of five archetypes and a
-pressure, then launch. Act 0 teaches the live rules through a delivery, physical
-arrival feedback, an informed Pledge, automation, reserve management, rerouting,
-and a first Charter before the Act I clock begins. `Space` pauses, `1`/`2`/`3`
-change speed, `Esc` goes back or opens pause, and `F` centers the selection.
+Settings has text size, stronger contrast, captions for sounds, moving scenery on or
+off, separate music and sound volume, and a pause when a ship arrives.
 
 ## Develop
 
-The simulation uses classic scripts on the global `SW` namespace. Gameplay logic
-runs headlessly; browser presentation is isolated. Seeded RNG and player actions
-make runs reproducible.
+Plain HTML, CSS and JavaScript, with no packages and no build step. The simulation
+runs without a browser and is seeded, so a run can be replayed.
 
-On the primary Windows development environment, run both suites with:
-
-```powershell
-& 'C:\Program Files\nodejs\node.exe' 'test\smoke.js'
-& 'C:\Program Files\nodejs\node.exe' 'test\browser_boot.js'
+```sh
+node test/smoke.js
+node test/browser_boot.js
 ```
 
-Both must pass before a change is considered verified.
+The second one drives an installed Chrome or Edge, and says SKIPPED if there is none.
 
-- [CLAUDE.md](CLAUDE.md) is the engineering, architecture, workflow, test, and
-  deployment guide.
-- [SPEC.md](SPEC.md) is the product, narrative, UX, research, roadmap, and progress
-  contract.
-
-Research evidence is preserved under `research/` but is not an additional design
-authority.
+- [CLAUDE.md](CLAUDE.md): architecture, tests, workflow and deployment
+- [SPEC.md](SPEC.md): what the game is, its rules and world, and what is not done

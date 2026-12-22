@@ -20,7 +20,7 @@ The original seven-source corpus is preserved without editorial changes under
 Some filenames contain typographic punctuation in the original filesystem; use
 `rg --files research/sources/roguelike` to obtain exact paths.
 
-Section 28 of `SPEC.md` records the synthesis, primary comparative sources, and the
+Section 28 of the old `SPEC.md`, kept in Git history (`git show d978718:SPEC.md`), records the synthesis, primary comparative sources, and the
 trace from research lessons to product requirements. Raw sources remain here so
 future revisions can re-check the evidence rather than copying another summary into
 the live documentation set.
